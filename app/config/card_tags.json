@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "tags": {
+    "ramp": {"label": "法术力加速", "rules": [
+      {"id": "ramp_search_land", "field": "oracle_text", "pattern": "search your library for (?:an? |up to (?:one|two) )?(?:basic )?land card", "exclude_type_patterns": ["Land"], "reason": "非地牌能够从牌库寻找土地。", "confidence": "high"},
+      {"id": "ramp_add_mana", "field": "oracle_text", "pattern": "add (?:one|two|three|four|five|six|seven|eight|nine|ten|\\{)", "exclude_type_patterns": ["Land"], "reason": "非地牌的 Oracle text 包含主动产生法术力的效果。", "confidence": "medium"}
+    ]},
+    "fast_mana": {"label": "快速法术力", "rules": [
+      {"id": "fast_mana_zero", "field": "all_text", "pattern": "(?:^|\\n)\\{0\\}.*add ", "reason": "零费牌包含产生法术力的效果。", "confidence": "medium"}
+    ]},
+    "card_draw": {"label": "抓牌", "rules": [
+      {"id": "draw_cards", "field": "oracle_text", "pattern": "draw (?:a|one|two|three|four|five|six|seven|x|that many) cards?", "reason": "Oracle text 明确要求抓取一张或多张牌。", "confidence": "high"}
+    ]},
+    "card_selection": {"label": "牌张筛选", "rules": [
+      {"id": "selection_scry_surveil", "field": "oracle_text", "pattern": "(?:scry|surveil) \\d+", "reason": "具有占卜或刺探效果。", "confidence": "high"},
+      {"id": "selection_top_library", "field": "oracle_text", "pattern": "look at the top \\w+ cards? of your library", "reason": "能够查看牌库顶的多张牌。", "confidence": "medium"}
+    ]},
+    "tutor": {"label": "导师", "rules": [
+      {"id": "tutor_nonland", "field": "oracle_text", "pattern": "search your library for (?!.*(?:basic )?land card)", "reason": "能够从牌库搜索非限定为土地的牌。", "confidence": "medium"}
+    ]},
+    "targeted_removal": {"label": "单体去除", "rules": [
+      {"id": "removal_target", "field": "oracle_text", "pattern": "(?:destroy|exile) target (?:creature|artifact|enchantment|permanent|planeswalker)", "reason": "能够消灭或放逐目标永久物。", "confidence": "high"}
+    ]},
+    "board_wipe": {"label": "清场", "rules": [
+      {"id": "wipe_all", "field": "oracle_text", "pattern": "(?:destroy|exile) all (?:creatures|artifacts|enchantments|nonland permanents|permanents)", "reason": "能够消灭或放逐一类或全部永久物。", "confidence": "high"}
+    ]},
+    "counterspell": {"label": "反击", "rules": [
+      {"id": "counter_spell", "field": "oracle_text", "pattern": "counter target (?:spell|activated ability|triggered ability)", "reason": "能够反击咒语或异能。", "confidence": "high"}
+    ]},
+    "protection": {"label": "保护", "rules": [
+      {"id": "protection_keywords", "field": "oracle_text", "pattern": "(?:hexproof|indestructible|protection from)", "reason": "能够赋予辟邪、不灭或保护。", "confidence": "medium"}
+    ]},
+    "recursion": {"label": "资源回收", "rules": [
+      {"id": "recursion_return", "field": "oracle_text", "pattern": "return target .* card from your graveyard", "reason": "能够从你的坟墓场返回牌。", "confidence": "high"}
+    ]},
+    "graveyard_interaction": {"label": "坟墓场互动", "rules": [
+      {"id": "graveyard_reference", "field": "oracle_text", "pattern": "(?:target|each|all) .* cards? (?:in|from) (?:a|your|an opponent's|each player's) graveyard", "reason": "效果明确操作坟墓场中的牌。", "confidence": "medium"}
+    ]},
+    "token_generation": {"label": "衍生物制造", "rules": [
+      {"id": "create_token", "field": "oracle_text", "pattern": "create (?:a|an|one|two|three|x|that many|those) .* token", "reason": "Oracle text 包含制造衍生物。", "confidence": "high"}
+    ]},
+    "sacrifice_outlet": {"label": "牺牲出口", "rules": [
+      {"id": "sacrifice_cost", "field": "oracle_text", "pattern": "sacrifice (?:a|another) (?:creature|artifact|permanent):", "reason": "牺牲永久物出现在起动式异能费用中。", "confidence": "high"}
+    ]},
+    "mana_sink": {"label": "法术力出口", "rules": [
+      {"id": "repeatable_x_ability", "field": "oracle_text", "pattern": "\\{x\\}.*:", "reason": "具有包含 X 费用的起动式异能。", "confidence": "medium"}
+    ]},
+    "cost_reduction": {"label": "费用降低", "rules": [
+      {"id": "costs_less", "field": "oracle_text", "pattern": "costs? \\{?\\d*\\}? less to cast", "reason": "明确降低施放费用。", "confidence": "high"}
+    ]},
+    "stax": {"label": "限制资源", "rules": [
+      {"id": "stax_untap", "field": "oracle_text", "pattern": "doesn't untap during", "reason": "阻止资源在正常重置步骤中重置。", "confidence": "medium"},
+      {"id": "stax_spell_limit", "field": "oracle_text", "pattern": "can't cast more than one spell", "reason": "限制每回合可施放的咒语数量。", "confidence": "high"}
+    ]},
+    "extra_turns": {"label": "额外回合", "rules": [
+      {"id": "extra_turn", "field": "oracle_text", "pattern": "take an extra turn", "reason": "明确给予额外回合。", "confidence": "high"}
+    ]},
+    "mass_land_destruction": {"label": "大规模土地破坏", "rules": [
+      {"id": "destroy_all_lands", "field": "oracle_text", "pattern": "destroy all lands", "reason": "明确消灭所有土地。", "confidence": "high"}
+    ]},
+    "forced_discard": {"label": "强制弃牌", "rules": [
+      {"id": "opponent_discards", "field": "oracle_text", "pattern": "(?:target|each) opponent discards?", "reason": "强制一名或多名对手弃牌。", "confidence": "high"}
+    ]},
+    "theft": {"label": "操控权夺取", "rules": [
+      {"id": "gain_control", "field": "oracle_text", "pattern": "gain control of target", "reason": "能够获得目标对象的操控权。", "confidence": "high"}
+    ]},
+    "alternate_win_condition": {"label": "特殊胜利条件", "rules": [
+      {"id": "you_win_game", "field": "oracle_text", "pattern": "you win the game", "reason": "Oracle text 明确包含特殊获胜条件。", "confidence": "high"}
+    ]}
+  },
+  "curated_cards": {
+    "sol ring": {"add": [
+      {"tag": "ramp", "reason": "策划名单：低费持续产生额外无色法术力。", "confidence": "high"},
+      {"tag": "fast_mana", "reason": "策划名单：一费投入即可产生两点法术力。", "confidence": "high"}
+    ], "remove": []},
+    "arcane signet": {"add": [
+      {"tag": "ramp", "reason": "策划名单：Commander 常用两费法术力石。", "confidence": "high"}
+    ], "remove": []}
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "labels":{"1":"展示/入门","2":"核心休闲","3":"升级休闲","4":"高强度","5":"竞技级"},
+  "thresholds":{"bracket3_tutors":4,"bracket4_fast_mana":4,"bracket5_win_turn":4},
+  "highlight_minimum_bracket":3,
+  "highlight_cards":["Ancient Tomb","Demonic Tutor","Rhystic Study","Smothering Tithe","The One Ring","Cyclonic Rift","Thassa's Oracle","Demonic Consultation"]
+}

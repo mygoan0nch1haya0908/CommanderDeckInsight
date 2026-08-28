@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "compression": 42,
+  "top_cards": 8,
+  "tag_weights": {
+    "mass_land_destruction":{"weight":18,"reason":"大规模土地破坏会显著压缩其他玩家资源。"},
+    "stax":{"weight":9,"reason":"持续限制资源或行动。"},
+    "extra_turns":{"weight":12,"reason":"额外回合可能显著增加等待时间。"},
+    "forced_discard":{"weight":8,"reason":"强制弃牌会减少其他玩家选择。"},
+    "theft":{"weight":6,"reason":"夺取对手永久物可能带来较强负面体验。"},
+    "graveyard_interaction":{"weight":3,"reason":"坟墓场限制可能针对依赖墓地的牌组。"},
+    "fast_mana":{"weight":2,"reason":"快速法术力可能拉开早期资源差距。"},
+    "tutor":{"weight":1.5,"reason":"高导师密度可能造成重复且线性的对局。"}
+  },
+  "card_overrides": {
+    "Armageddon":{"weight":16,"reason":"策划名单：对称大规模土地破坏。"},
+    "Winter Orb":{"weight":12,"reason":"策划名单：持续限制土地重置。"},
+    "Expropriate":{"weight":14,"reason":"策划名单：额外回合并夺取永久物。"}
+  },
+  "levels":[{"max":20,"label":"低"},{"max":45,"label":"适中"},{"max":70,"label":"高"},{"max":100,"label":"很高"}]
+}

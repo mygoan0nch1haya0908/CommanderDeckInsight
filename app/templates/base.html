@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Commander Deck Insight{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header"><a href="{{ url_for('main.index') }}">Commander Deck Insight</a><nav><a href="{{ url_for('main.compare') }}">牌组对比</a></nav><span>透明的 EDH 牌表体检</span></header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>卡牌数据由 Scryfall 提供。本工具与 Wizards of the Coast、CommanderSalt 无关联。</footer>
+</body>
+</html>

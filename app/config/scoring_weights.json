@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "dimensions": {
+    "fast_mana":{"label":"快速法术力","weight":0.09},
+    "tutors":{"label":"导师密度","weight":0.11},
+    "combo":{"label":"Combo潜力","weight":0.12},
+    "win_turn":{"label":"预期制胜回合","weight":0.16},
+    "interaction":{"label":"互动","weight":0.09},
+    "card_advantage":{"label":"牌张优势","weight":0.08},
+    "ramp":{"label":"法术力加速","weight":0.07},
+    "mana_curve":{"label":"法术力曲线","weight":0.05},
+    "land_base":{"label":"地基","weight":0.05},
+    "commander_synergy":{"label":"Commander协同","weight":0.04},
+    "redundancy":{"label":"冗余度","weight":0.04},
+    "consistency":{"label":"一致性","weight":0.04},
+    "protection":{"label":"保护","weight":0.04},
+    "stax":{"label":"Stax压力","weight":0.02}
+  },
+  "thresholds":{"fast_mana":5,"tutors":8,"interaction":12,"card_advantage":14,"ramp":10,"consistency":18,"protection":6,"stax":5},
+  "targets":{"average_mana_value":2.7,"land_count":36}
+}

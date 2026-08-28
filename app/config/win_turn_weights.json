@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "base_turn": 9,
+  "range_spread": 1,
+  "thresholds": {
+    "low_mana_combo": 4,
+    "high_total_mana": 9,
+    "three_plus_colors": 3,
+    "high_commander_mv": 5,
+    "fast_mana": 2,
+    "ramp": 7,
+    "tutors": 3,
+    "card_draw": 8,
+    "card_selection": 5,
+    "protection": 3,
+    "redundant_routes": 2,
+    "high_average_mv": 3.5,
+    "low_land_count": 32,
+    "tapped_land_ratio": 0.3,
+    "many_prerequisites": 2
+  },
+  "adjustments": {
+    "low_mana_two_card": -2,
+    "three_plus_cards": 1,
+    "high_total_mana": 1,
+    "three_plus_colors": 1,
+    "commander_component": -1,
+    "high_commander_mv": 1,
+    "fast_mana": -1,
+    "ramp": -1,
+    "tutors": -1,
+    "card_draw": -1,
+    "card_selection": -1,
+    "protection": -1,
+    "redundant_routes": -1,
+    "high_average_mv": 1,
+    "low_land_count": 1,
+    "tapped_land_ratio": 1,
+    "many_prerequisites": 1
+  },
+  "confidence": {
+    "medium_support": 3,
+    "high_support": 8
+  }
+}

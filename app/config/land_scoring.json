@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "strategy": "power_and_color_stability",
+  "demand": {
+    "early_mana_value_ceiling": 4,
+    "early_weight_per_turn": 0.35
+  },
+  "limits": {
+    "minimum_basic_fraction": 0.35,
+    "max_utility_lands": 3,
+    "max_tapped_ratio": 0.2,
+    "fetch_targets_per_fetch": 2,
+    "max_parse_issues": 3,
+    "tribal_card_threshold": 8,
+    "expensive_usd": 25
+  },
+  "scores": {
+    "base": 10,
+    "color_gap": 2.0,
+    "color_count": 3.0,
+    "typed": 3.0,
+    "fetch": 2.0,
+    "utility": -2.0,
+    "tapped": -5.0
+  }
+}

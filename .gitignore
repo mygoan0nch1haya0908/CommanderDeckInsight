@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.idea/
+.env
+instance/cache/
+instance/uploads/
+user_data/
+*.decklist
+*.dec
+app/config/combos.local.json
