@@ -105,3 +105,17 @@ def test_oracle_search_without_comma_and_top_of_library():
     assert result.cards[0].destination == "手牌"
     assert result.cards[1].destination == "牌库顶"
     assert result.routes[0].effective > 1
+
+
+def test_tutor_list_and_named_targets_keep_internal_commas():
+    scoped = search(scope="an artifact, creature, or enchantment card")
+    result = analyze([scoped, ORACLE, PACT])
+    assert result.effective > 0 and result.cards[0].targets == (ORACLE.card.name,)
+    named = search(scope="a card named Pilot, Hero")
+    assert analyze([named, card("Pilot, Hero"), card("Pilot")]).cards[0].targets == ("Pilot, Hero",)
+    assert analyze([search(scope="a Plains, Island, Swamp, or Mountain card"), ORACLE]).count == 0
+
+
+def test_opponent_searching_your_library_is_not_your_tutor():
+    text = "Target opponent may search your library for a card, put it into your graveyard, then shuffle."
+    assert analyze([card("Opponent", text=text), ORACLE]).effective == 0

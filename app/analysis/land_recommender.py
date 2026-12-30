@@ -4,9 +4,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from app.analysis.legality import partner_pair_supported
 from app.analysis.mana_base_validator import BASIC_LANDS, validate_land_plan
 from app.analysis.mana_requirements import analyze_existing_sources, calculate_weighted_demand, fetch_land_types, is_fetch_land, is_tapped_land, land_produced_colors
-from app.analysis.parser import ENTRY_PATTERN
+from app.analysis.parser import BULLET, ENTRY_PATTERN, parse_decklist
+from app.card_names import clean_text
 from app.models import CardData, DeckEntry, LandPlan, LandRecommendation, ResolvedEntry
 
 DEFAULT_SCORING_PATH = Path(__file__).parents[1] / "config" / "land_scoring.json"
@@ -35,13 +37,6 @@ def _supports(card: CardData, meta: dict[str, Any], commander_colors: set[str]) 
     return (land_produced_colors(item, commander_colors) | set(meta.get("supports", []))) & (commander_colors | {"C"})
 
 
-def _partner_pair_supported(commanders: list[ResolvedEntry]) -> bool:
-    if len(commanders) < 2:
-        return True
-    texts = "\n".join(f"{item.card.type_line}\n{item.card.oracle_text}" for item in commanders).casefold()
-    return any(marker in texts for marker in ("partner", "friends forever", "doctor's companion", "choose a background", "background"))
-
-
 def recommend_lands(
     deck: list[ResolvedEntry],
     commanders: list[ResolvedEntry],
@@ -53,7 +48,7 @@ def recommend_lands(
     """生成配地预览；本函数不修改用户牌表。"""
     commander_count = len(commanders)
     current_valid = sum(item.entry.quantity for item in deck)
-    current_lands = sum(item.entry.quantity for item in deck if "Land" in item.card.type_line)
+    current_lands = sum(item.entry.quantity for item in deck if "Land" in item.card.front_type)
     empty_sources = {color: 0 for color in ("W", "U", "B", "R", "G", "C")}
 
     def failure(message: str, missing: int = 0) -> LandPlan:
@@ -64,7 +59,7 @@ def recommend_lands(
         return failure("没有可识别的 Commander，无法自动配地。")
     if any(item.card.legalities and item.card.legalities.get("commander") != "legal" for item in commanders):
         return failure("Commander 的 Scryfall 合法性无法确认。")
-    if commander_count > 2 or not _partner_pair_supported(commanders):
+    if commander_count > 2 or not partner_pair_supported(commanders):
         return failure("当前双 Commander 组合无法确认符合 Partner/Background 结构。")
     commander_names = {item.card.name.casefold() for item in commanders}
     if any(item.card.name.casefold() in commander_names for item in deck):
@@ -86,11 +81,11 @@ def recommend_lands(
         return LandPlan(True, None, current_valid, commander_count, 0, current_lands, 0, 100, demand, before, before, (), 0, 0, 0, 0, 0, 0, tuple(risks))
 
     meta_by_name = _metadata(categories)
-    existing_nonbasics = {item.card.name.casefold() for item in deck if "Land" in item.card.type_line and item.card.name not in BASIC_LANDS}
+    existing_nonbasics = {item.card.name.casefold() for item in deck if "Land" in item.card.front_type and item.card.name not in BASIC_LANDS}
     legal: list[tuple[CardData, dict[str, Any], set[str]]] = []
     for card in candidates:
         meta = meta_by_name.get(card.name.casefold())
-        if not meta or "Land" not in card.type_line or card.name.casefold() in existing_nonbasics:
+        if not meta or "Land" not in card.front_type or card.name.casefold() in existing_nonbasics:
             continue
         if card.legalities.get("commander", "legal") != "legal" or set(card.color_identity) - colors:
             continue
@@ -142,11 +137,11 @@ def recommend_lands(
         target_type_counts: Counter[str] = Counter()
         for existing in deck:
             for land_type in ("Plains", "Island", "Swamp", "Mountain", "Forest"):
-                if land_type in existing.card.type_line:
+                if land_type in existing.card.front_type:
                     target_type_counts[land_type] += existing.entry.quantity
         for selected_card, _, _ in selected:
             for land_type in ("Plains", "Island", "Swamp", "Mountain", "Forest"):
-                if land_type in selected_card.type_line:
+                if land_type in selected_card.front_type:
                     target_type_counts[land_type] += 1
         for color in colors:
             basic_name = BASIC_BY_COLOR[color]
@@ -211,11 +206,11 @@ def recommend_lands(
     final_type_counts: Counter[str] = Counter()
     for item in deck:
         for land_type in ("Plains", "Island", "Swamp", "Mountain", "Forest"):
-            if land_type in item.card.type_line:
+            if land_type in item.card.front_type:
                 final_type_counts[land_type] += item.entry.quantity
     for card, meta, _ in selected:
         for land_type in ("Plains", "Island", "Swamp", "Mountain", "Forest"):
-            if land_type in card.type_line:
+            if land_type in card.front_type:
                 final_type_counts[land_type] += 1
     for name, quantity in basic_counts.items():
         if name != "Wastes":
@@ -239,32 +234,40 @@ def recommend_lands(
 
 def land_plan_error(deck: list[ResolvedEntry], commanders: list[ResolvedEntry], message: str) -> LandPlan:
     current_valid = sum(item.entry.quantity for item in deck)
-    current_lands = sum(item.entry.quantity for item in deck if "Land" in item.card.type_line)
+    current_lands = sum(item.entry.quantity for item in deck if "Land" in item.card.front_type)
     empty = {color: 0 for color in ("W", "U", "B", "R", "G", "C")}
     return LandPlan(False, message, current_valid, len(commanders), 0, current_lands, 0,
                     current_valid + len(commanders), {}, empty, empty, (), 0, 0, 0, 0, 0, 0, ())
 
 
 def apply_recommendations(deck_text: str, recommendations: tuple[LandRecommendation, ...]) -> str:
-    """只改变地牌行：合并基本地并追加新的非基本地。"""
-    basic_additions = {item.name.casefold(): item for item in recommendations if item.name in BASIC_LANDS}
+    """只更新已解析的主牌行，新增地牌放在主牌末尾，保留其他分区。"""
+    if not recommendations:
+        return deck_text
+    entries = parse_decklist(deck_text).entries
+    if not entries:
+        return deck_text
     lines = deck_text.splitlines()
-    seen_basics: set[str] = set()
-    output: list[str] = []
-    existing_basic_totals: Counter[str] = Counter()
-    for raw in lines:
-        match = ENTRY_PATTERN.match(raw)
-        if match and match.group(2).strip().casefold() in basic_additions:
-            existing_basic_totals[match.group(2).strip().casefold()] += int(match.group(1))
-        else:
-            output.append(raw)
-    for key, item in basic_additions.items():
-        output.append(f"{existing_basic_totals[key] + item.quantity} {item.name}")
-        seen_basics.add(key)
-    for item in recommendations:
-        if item.name.casefold() not in seen_basics:
-            output.append(f"{item.quantity} {item.name}")
-    return "\n".join(output).strip()
+    last = max(entry.lines[-1] for entry in entries)
+    additions = {item.name.casefold(): item for item in recommendations}
+    for entry in entries:
+        key = entry.name.casefold()
+        for number in entry.lines:
+            raw = lines[number - 1]
+            # 纯卡名清单加入带数量的地后，原主牌也需明确数量。
+            line = BULLET.sub("", clean_text(raw))
+            if not ENTRY_PATTERN.fullmatch(line):
+                lines[number - 1] = f"1 {line}"
+        if key in additions and additions[key].name in BASIC_LANDS:
+            item = additions.pop(key)
+            # 只增加第一行的数量，避免抹掉其他印次、标签或注释。
+            first = entry.lines[0] - 1
+            line = BULLET.sub("", clean_text(lines[first]))
+            match = ENTRY_PATTERN.fullmatch(line)
+            if match:
+                lines[first] = f"{int(match[1]) + item.quantity} {match[2]}"
+    lines[last:last] = [f"{item.quantity} {item.name}" for item in additions.values()]
+    return "\n".join(lines)
 
 
 def _safe_float(value: str) -> float:
@@ -278,9 +281,9 @@ def _has_tribal_support(deck: list[ResolvedEntry], scoring: dict[str, Any]) -> b
     subtype_counts: Counter[str] = Counter()
     ignored = {"Creature", "Legendary", "Artifact", "Enchantment", "Token"}
     for item in deck:
-        if "Creature" not in item.card.type_line:
+        if "Creature" not in item.card.front_type:
             continue
-        tail = item.card.type_line.split("—", 1)[-1]
+        tail = item.card.front_type.split("—", 1)[-1]
         for subtype in tail.split():
             if subtype not in ignored:
                 subtype_counts[subtype] += item.entry.quantity

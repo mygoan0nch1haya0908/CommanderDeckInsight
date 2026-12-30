@@ -2,7 +2,7 @@ from flask import Blueprint, current_app, render_template, request, url_for
 
 from app.integrations.cache import JsonCache
 from app.integrations.scryfall_client import ScryfallClient
-from app.analysis.land_recommender import apply_recommendations
+from app.analysis.land_recommender import apply_recommendations, land_plan_error
 from app.analysis.deck_comparator import compare_reports
 from app.integrations.deck_importer import DeckImportError, ThirdPartyDeckImporter
 from app.sharing import ShareTokenError, create_share_token, read_share_token
@@ -39,13 +39,16 @@ def make_importer():
 @bp.post("/import")
 def import_deck():
     source_url = request.form.get("deck_url", "")
+    custom_config = request.form.get("custom_config", "")
     try:
         imported = make_importer().import_url(source_url)
     except DeckImportError as exc:
         return render_template("index.html", import_error=str(exc), deck_url=source_url,
-                               commanders_input="", decklist_input=""), 400
+                               commanders_input=request.form.get("commanders", ""),
+                               decklist_input=request.form.get("decklist", ""), custom_config=custom_config), 400
     return render_template("index.html", imported=imported, deck_url=source_url,
-                           commanders_input=imported.commander_text, decklist_input=imported.deck_text)
+                           commanders_input=imported.commander_text, decklist_input=imported.deck_text,
+                           custom_config=custom_config)
 
 
 @bp.route("/compare", methods=["GET", "POST"])
@@ -108,5 +111,9 @@ def apply_lands():
                                commanders_input=commander_text, decklist_input=deck_text, custom_config=custom_config)
     updated_deck = apply_recommendations(deck_text, plan.recommendations)
     updated_report = analyze_deck(commander_text, updated_deck, make_client(), custom_config_text=custom_config)
+    if not updated_report["is_complete"] or updated_report["statistics"]["total_cards"] != plan.final_total:
+        failure = land_plan_error(report["deck"], report["commanders"], "补地后未能核实全部 100 张，已保留原牌表，请核对或重试。")
+        return render_template("report.html", report=report, land_plan=failure,
+                               commanders_input=commander_text, decklist_input=deck_text, custom_config=custom_config)
     return render_template("report.html", report=updated_report, land_applied=True,
                            commanders_input=commander_text, decklist_input=updated_deck, custom_config=custom_config)

@@ -91,8 +91,8 @@ def _estimate_route(
     if land_count < config["thresholds"]["low_land_count"]:
         adjust("low_lands", config["adjustments"]["low_land_count"], "土地数量偏低，可能影响稳定展开。")
 
-    lands = [item for item in deck if "Land" in item.card.type_line]
-    tapped = sum(item.entry.quantity for item in lands if "enters tapped" in item.card.oracle_text.casefold())
+    lands = [item for item in deck if "Land" in item.card.front_type]
+    tapped = sum(item.entry.quantity for item in lands if "enters tapped" in item.card.front_text.casefold())
     total_lands = sum(item.entry.quantity for item in lands)
     if total_lands and tapped / total_lands >= config["thresholds"]["tapped_land_ratio"]:
         adjust("tapped_lands", config["adjustments"]["tapped_land_ratio"], "进场横置地比例较高。")
@@ -104,7 +104,8 @@ def _estimate_route(
     expected_range = (max(fastest, center - spread), max(fastest, center + spread))
     support = tutor_units + tag_counts.get("card_draw", 0) + tag_counts.get("card_selection", 0)
     consistency = "high" if support >= config["confidence"]["high_support"] or winning_routes >= 3 else "medium" if support >= config["confidence"]["medium_support"] or winning_routes >= 2 else "low"
-    confidence = "high" if consistency == "high" and route.confidence == "high" else "medium" if consistency == "medium" else "low"
+    levels = {"low": 0, "medium": 1, "high": 2}
+    confidence = min(consistency, route.confidence if route.confidence in levels else "low", key=levels.get)
     accelerators = tuple(change.reason for change in changes if change.turns < 0)
     delays = tuple(change.reason for change in changes if change.turns > 0)
     return WinTurnEstimate(

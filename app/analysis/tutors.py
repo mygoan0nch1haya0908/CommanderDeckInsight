@@ -13,7 +13,8 @@ COLORS = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
 LAND_TYPES = {"land", "lands", "nonbasic", "basic", "snow", "plains", "island", "swamp",
               "mountain", "forest", "gate", "desert", "locus", "wastes", "or", "and"}
 SEARCH = re.compile(
-    r"search your library(?: and/or graveyard)? for (.+?)(?=[,.]|\n| and (?:put|reveal|shuffle|exile)\b|$)", re.I
+    r"search your library(?: and/or graveyard)? for (.+?)"
+    r"(?=\.(?:\s|$)|\n|(?:, | and )(?:then |and )?(?:put|reveal|shuffle|exile|show)\b|$)", re.I
 )
 PREFIX = re.compile(r"^(?:(?:up to )?(?:an?|one|two|three|four|x|\d+) )?")
 
@@ -59,6 +60,9 @@ def search_clauses(text: str) -> list[re.Match[str]]:
     """只认搜自己的牌库，过滤包括搜寻地类别在内的纯找地效果。"""
     clauses = []
     for match in SEARCH.finditer(text):
+        prefix = text[:match.start()].casefold()
+        if re.search(r"\b(?:opponent|player|opponents|players) (?:may |can |must )?$", prefix):
+            continue
         scope = PREFIX.sub("", match[1].casefold())
         words = set(re.findall(r"\w+", re.split(r"\bcards?\b", scope)[0]))
         if words and words <= LAND_TYPES:
@@ -72,6 +76,8 @@ def _matches(scope: str, card: CardData) -> bool:
     request = PREFIX.sub("", scope.casefold())
     if named := re.fullmatch(r"card named (.+)", request):
         return card.name.casefold() == named[1]
+    if " or " in request:
+        request = re.sub(r", (?:or )?", " or ", request)
     match = re.fullmatch(r"(?:(.+?) )?cards?(?: with (mana value|power) (\d+)( or less| or greater)?)?", request)
     if not match:
         return False

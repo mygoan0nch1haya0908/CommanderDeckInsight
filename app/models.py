@@ -21,6 +21,8 @@ class ParseResult:
     entries: list[DeckEntry] = field(default_factory=list)
     issues: list[ParseIssue] = field(default_factory=list)
     duplicate_names: list[str] = field(default_factory=list)
+    commanders: list[DeckEntry] = field(default_factory=list)
+    ignored_sections: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

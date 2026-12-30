@@ -2,16 +2,16 @@
 {% block title %}分析牌组 · Commander Deck Insight{% endblock %}
 {% block content %}
 <section class="hero"><p class="eyebrow">COMMANDER · 可解释分析</p><h1>看清你的 Commander 牌组结构</h1><p>粘贴英文牌表，查看导师能找到哪些制胜组件、每位指挥官需要攻击几次，以及牌组的 Rule 0 评分。支持合法性检查、Combo 识别和智能配地。不会保存你的牌表。</p></section>
-<form method="post" action="{{ url_for('main.import_deck') }}" class="panel import-form"><label><span>从公开牌表导入（实验性）</span><small>Moxfield / Archidekt 的接口可能变化；导入只填充输入框，不会自动分析。</small><input name="deck_url" type="url" value="{{ deck_url|default('') }}" placeholder="https://moxfield.com/decks/..."></label><button type="submit">读取牌表</button></form>
-{% if import_error %}<aside class="notice error">{{ import_error }}</aside>{% endif %}
-{% if imported %}<aside class="notice success">已从 {{ imported.source }} 读取“{{ imported.name }}”；请检查内容后手动开始分析。</aside>{% endif %}
 <form method="post" action="{{ url_for('main.index') }}" class="input-grid">
-  <label class="panel"><span>Commander</span><small>每行一名，最多两名；不要填写数量。</small><textarea name="commanders" rows="4" required placeholder="Atraxa, Praetors' Voice">{{ commanders_input|default('') }}</textarea></label>
-  <label class="panel"><span>主牌表</span><small>支持 “1 Card Name” 与 “1x Card Name”。</small><textarea name="decklist" rows="18" required placeholder="1 Sol Ring&#10;1x Arcane Signet&#10;10 Forest">{{ decklist_input|default('') }}</textarea></label>
+  <section class="panel import-form weight-editor"><label><span>从公开牌表导入（实验性）</span><small>Moxfield / Archidekt 的接口可能变化；导入只填充输入框，不会自动分析。</small><input name="deck_url" type="text" inputmode="url" value="{{ deck_url|default('') }}" placeholder="https://moxfield.com/decks/..."></label><button type="submit" formaction="{{ url_for('main.import_deck') }}" formnovalidate>读取牌表</button></section>
+{% if import_error %}<aside class="notice error weight-editor">{{ import_error }}</aside>{% endif %}
+{% if imported %}<aside class="notice success weight-editor">已从 {{ imported.source }} 读取“{{ imported.name }}”；请检查内容后手动开始分析。</aside>{% endif %}
+  <label class="panel"><span>Commander</span><small>每行一名，最多两名。牌表中已标明 Commander 时可留空。</small><textarea name="commanders" rows="4" placeholder="Atraxa, Praetors' Voice">{{ commanders_input|default('') }}</textarea></label>
+  <label class="panel"><span>主牌表</span><small>支持 1、1x 开头或整份每行一个卡名。指挥官与主牌合计 100 张，忽略导出文件里的备牌、备选和衍生物等分区。</small><textarea name="decklist" rows="18" required placeholder="1 Sol Ring&#10;1x Arcane Signet&#10;10 Forest">{{ decklist_input|default('') }}</textarea></label>
   <details class="weight-editor">
     <summary>高级选项 · 本次分析的标签与 Power 权重</summary>
     <label><small>输入 JSON 即可覆盖默认值。留空使用默认配置。</small>
-      <textarea name="custom_config" rows="3" placeholder='{"power_weights":{"tutors":0.10,"combat":0.12}}'></textarea>
+      <textarea name="custom_config" rows="3" placeholder='{"power_weights":{"tutors":0.10,"combat":0.12}}'>{{ custom_config|default('') }}</textarea>
     </label>
   </details>
   <button type="submit">开始基础分析</button>

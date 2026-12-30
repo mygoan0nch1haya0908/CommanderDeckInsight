@@ -66,3 +66,42 @@ def test_wraps_service_failure():
     response = Response({}, requests.ConnectionError("offline"))
     with pytest.raises(DeckImportError, match="读取失败"):
         ThirdPartyDeckImporter(Session(response)).import_url("https://moxfield.com/decks/abc")
+
+
+def test_moxfield_keeps_companion_out_of_command_zone():
+    payload = {"commanders": ["Pilot"], "companions": ["Companion"], "mainboard": ["Island"]}
+    deck = ThirdPartyDeckImporter(Session(Response(payload))).import_url("https://moxfield.com/decks/abc")
+    assert deck.commander_text == "Pilot"
+
+
+def test_archidekt_excludes_out_of_deck_categories_and_explicit_commander():
+    payload = {"commanders": ["Pilot"], "categories": [{"name": "Ideas", "includedInDeck": False}],
+               "cards": [{"name": name, "categories": [category]} for name, category in [
+                   ("Pilot", "Creature"), ("A", "Sideboard"), ("B", "Maybeboard"), ("C", "Ideas"),
+                   ("D", "Companion"), ("Island", "Land")]]}
+    deck = ThirdPartyDeckImporter(Session(Response(payload))).import_url("https://archidekt.com/decks/123")
+    assert deck.commander_text == "Pilot" and deck.deck_text == "1 Island"
+
+
+@pytest.mark.parametrize("bad", [None, [], {"commanders": ["A"], "mainboard": [{"name": "B", "quantity": -2}]},
+                                 {"commanders": ["A", "B", "C"], "mainboard": ["Island"]}])
+def test_malformed_exports_do_not_crash_or_silently_truncate(bad):
+    with pytest.raises(DeckImportError):
+        ThirdPartyDeckImporter(Session(Response(bad))).import_url("https://moxfield.com/decks/abc")
+
+
+def test_archidekt_obeys_excluded_flags_in_nested_categories_and_single_labels():
+    payload = {"cards": [{"name": "Pilot", "categories": "Commander"},
+                         {"name": "Forest", "categories": ["Land"]},
+                         {"name": "Island", "categories": "Sideboard"},
+                         {"name": "Mountain", "categories": [{"name": "Ideas", "includedInDeck": False}]}]}
+    result = ThirdPartyDeckImporter(Session(Response(payload))).import_url("https://archidekt.com/decks/123")
+    assert result.commander_text == "Pilot" and result.deck_text == "1 Forest"
+
+
+def test_moxfield_nested_boards_only_read_commanders_and_main():
+    payload = {"boards": {"commanders": {"cards": {"a": {"card": {"name": "Pilot"}}}},
+                          "mainboard": {"cards": {"b": {"card": {"name": "Forest"}, "quantity": 99}}},
+                          "sideboard": {"cards": {"c": {"card": {"name": "Island"}}}}}}
+    result = ThirdPartyDeckImporter(Session(Response(payload))).import_url("https://moxfield.com/decks/abc")
+    assert result.commander_text == "Pilot" and result.deck_text == "99 Forest"

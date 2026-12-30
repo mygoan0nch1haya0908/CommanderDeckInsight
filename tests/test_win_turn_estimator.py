@@ -60,3 +60,9 @@ def test_estimate_never_precedes_theoretical_turn():
 def test_synergy_without_direct_win_is_not_a_reliable_route():
     result = estimate([replace(combo(), category="synergy", wins_directly=False)])
     assert not result.available
+
+
+def test_more_support_cannot_reduce_confidence_of_a_medium_confidence_route():
+    route = replace(combo(), confidence="medium")
+    assert estimate([route], {"card_draw": 4}).confidence == "medium"
+    assert estimate([route], {"card_draw": 9}).confidence == "medium"

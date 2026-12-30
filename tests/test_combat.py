@@ -105,3 +105,13 @@ def test_equivalent_renames_do_not_move_other_cards_in_the_sample():
         return combat([entry(name, "3", quantity=18), entry("Mage", "1"), entry("Land", None, kind="Land", quantity=36)])
 
     assert with_name("A").checkpoints == with_name("Z").checkpoints
+
+
+def test_single_target_bonus_stays_attached_when_a_better_attacker_arrives():
+    from app.analysis.combat import Attacker, Play, _trial
+
+    draws = [Play("Scout", 1, (Attacker(1),)), Play("Aura", 2, (), equipment=2)] + [None] * 10
+    leaders = [Play("Leader", 3, (Attacker(2, commander="Leader", strikes=2),))]
+    turns = list(_trial(draws, leaders, [2, 3, 4], load_combat_config()))
+    # 侦察兵每回合打 3，第四回合指挥官连击额外打 4。
+    assert [turn[1] for turn in turns] == [3, 6, 13]

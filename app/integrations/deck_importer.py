@@ -4,6 +4,7 @@ from typing import Any
 
 import requests
 
+from app.card_names import normalize_name
 from app.models import ImportedDeck
 
 
@@ -42,8 +43,12 @@ class ThirdPartyDeckImporter:
         except (requests.RequestException, ValueError) as exc:
             raise DeckImportError(f"{source} 牌表读取失败：{exc}") from exc
         try:
+            if not isinstance(payload, dict):
+                raise TypeError
             commanders, mainboard, name = parser(payload)
-        except (KeyError, TypeError, ValueError) as exc:
+            if len(commanders) > 2 or len({n.casefold() for n in commanders}) != len(commanders):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as exc:
             raise DeckImportError(f"{source} 返回了无法识别的牌表格式。") from exc
         if not commanders:
             raise DeckImportError(f"{source} 牌表中未识别到 Commander。")
@@ -54,22 +59,26 @@ class ThirdPartyDeckImporter:
     @staticmethod
     def _card_name(value: Any) -> str:
         if isinstance(value, str):
-            return value.strip()
+            return normalize_name(value)
         if not isinstance(value, dict):
             return ""
         card = value.get("card", value)
         if isinstance(card, dict):
             oracle = card.get("oracleCard") or card.get("oracle_card") or {}
-            return str(card.get("name") or oracle.get("name") or "").strip()
+            return normalize_name(oracle.get("name") or card.get("name") or "")
         return ""
 
     @classmethod
     def _parse_moxfield(cls, payload: dict[str, Any]):
-        commanders = cls._mapping_entries(payload.get("commanders", {}), names_only=True)
-        mainboard = cls._mapping_entries(payload.get("mainboard", {}))
-        sideboard = cls._mapping_entries(payload.get("companions", {}), names_only=True)
-        commanders.extend(name for name in sideboard if name not in commanders)
-        return commanders[:2], mainboard, str(payload.get("name") or "Moxfield 牌表")
+        def board(key):
+            entries = payload.get(key)
+            if entries is not None:
+                return entries
+            return (payload.get("boards") or {}).get(key, {}).get("cards", {})
+
+        commanders = cls._mapping_entries(board("commanders"), names_only=True)
+        mainboard = cls._mapping_entries(board("mainboard"))
+        return commanders, mainboard, str(payload.get("name") or "Moxfield 牌表")
 
     @classmethod
     def _mapping_entries(cls, mapping: Any, names_only: bool = False):
@@ -77,37 +86,54 @@ class ThirdPartyDeckImporter:
         values = mapping.values() if isinstance(mapping, dict) else mapping if isinstance(mapping, list) else []
         for value in values:
             name = cls._card_name(value)
-            if not name:
-                continue
-            if names_only:
-                result.append(name)
-            else:
-                quantity = int(value.get("quantity", 1)) if isinstance(value, dict) else 1
-                result.append((name, quantity))
+            quantity = cls._quantity(value)
+            if not name or (names_only and quantity != 1):
+                raise ValueError
+            result.append(name if names_only else (name, quantity))
         return result
+
+    @staticmethod
+    def _quantity(value: Any) -> int:
+        raw = value.get("quantity", 1) if isinstance(value, dict) else 1
+        if not re.fullmatch(r"[1-9][0-9]{0,5}", str(raw)):
+            raise ValueError
+        return int(raw)
 
     @classmethod
     def _parse_archidekt(cls, payload: dict[str, Any]):
         commanders: list[str] = []
         mainboard: list[tuple[str, int]] = []
+        outside = {"sideboard", "maybeboard", "considering", "companion", "tokens", "token"}
+        outside.update(str(c["name"]).strip().casefold() for c in payload.get("categories") or []
+                       if isinstance(c, dict) and c.get("includedInDeck") is False)
         for entry in payload.get("cards", []):
-            name = cls._card_name(entry)
-            if not name:
+            categories = entry.get("categories") or []
+            if isinstance(categories, (str, dict)):
+                categories = [categories]
+            if any(isinstance(item, dict) and item.get("includedInDeck") is False for item in categories):
                 continue
-            categories = entry.get("categories", [])
             labels = {
-                str(item.get("name", "") if isinstance(item, dict) else item).casefold()
+                str(item.get("name", "") if isinstance(item, dict) else item).strip().casefold()
                 for item in categories
             }
-            quantity = int(entry.get("quantity", 1))
+            if labels & outside or entry.get("includedInDeck") is False:
+                continue
+            name = cls._card_name(entry)
+            quantity = cls._quantity(entry)
+            if not name:
+                raise ValueError
             if "commander" in labels:
-                commanders.extend([name] * min(quantity, 2))
+                if quantity != 1:
+                    raise ValueError
+                commanders.append(name)
             else:
                 mainboard.append((name, quantity))
         explicit = payload.get("commanders", [])
         if not commanders and explicit:
             commanders = cls._mapping_entries(explicit, names_only=True)
-        return commanders[:2], mainboard, str(payload.get("name") or "Archidekt 牌表")
+            command_names = {n.casefold() for n in commanders}
+            mainboard = [(n, q) for n, q in mainboard if n.casefold() not in command_names]
+        return commanders, mainboard, str(payload.get("name") or "Archidekt 牌表")
 
     @staticmethod
     def _format_entries(entries: list[tuple[str, int]]) -> str:

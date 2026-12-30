@@ -23,7 +23,7 @@ def score_power(tag_counts: dict[str, int], combos: list[ComboMatch], win_turn: 
     infinite = sum(item.is_infinite for item in winning)
     leaders = sum(item.commander_participates for item in combos)
     tapped = sum(item.entry.quantity for item in deck
-                 if "Land" in item.card.type_line and "enters tapped" in item.card.oracle_text.casefold())
+                 if "Land" in item.card.front_type and "enters tapped" in item.card.front_text.casefold())
     lands = int(statistics.get("land_count", 0))
     mv = float(statistics.get("average_mana_value", 0))
     land_penalty = tapped / lands * factors["tapped_penalty"] if lands else factors["no_land_penalty"]

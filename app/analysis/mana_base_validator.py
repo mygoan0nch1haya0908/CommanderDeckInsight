@@ -15,7 +15,7 @@ def validate_land_plan(
     if total != 100:
         errors.append(f"应用后总数为 {total}，不是 100。")
     commander_colors = {color for item in commanders for color in item.card.color_identity}
-    existing_nonbasics = {item.card.name.casefold() for item in deck if "Land" in item.card.type_line and item.card.name not in BASIC_LANDS}
+    existing_nonbasics = {item.card.name.casefold() for item in deck if "Land" in item.card.front_type and item.card.name not in BASIC_LANDS}
     counts: Counter[str] = Counter()
     for item in recommendations:
         counts[item.name] += item.quantity

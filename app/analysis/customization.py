@@ -2,6 +2,8 @@ import copy
 import json
 from typing import Any
 
+from app.card_names import normalize_name
+
 
 class CustomizationError(ValueError):
     pass
@@ -17,6 +19,8 @@ def apply_customization(tag_config: dict[str, Any], power_config: dict[str, Any]
         payload = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise CustomizationError(f"自定义配置不是有效 JSON（第 {exc.lineno} 行）。") from exc
+    except (ValueError, RecursionError) as exc:
+        raise CustomizationError("自定义配置的数字过大或嵌套过深。") from exc
     if not isinstance(payload, dict):
         raise CustomizationError("自定义配置必须是 JSON 对象。")
     unknown_sections = set(payload) - {"power_weights", "tag_overrides"}
@@ -50,7 +54,7 @@ def apply_customization(tag_config: dict[str, Any], power_config: dict[str, Any]
         unknown_tags = (set(add) | set(remove)) - set(tags["tags"])
         if unknown_tags:
             raise CustomizationError(f"{card_name} 使用了未知标签：{', '.join(sorted(unknown_tags))}。")
-        entry = tags.setdefault("curated_cards", {}).setdefault(card_name.casefold(), {"add": [], "remove": []})
+        entry = tags.setdefault("curated_cards", {}).setdefault(normalize_name(card_name).casefold(), {"add": [], "remove": []})
         if set(add) & set(remove):
             raise CustomizationError(f"{card_name} 的同一标签不能同时增加和移除。")
         entry["remove"] = [key for key in dict.fromkeys([*entry.get("remove", []), *remove]) if key not in add]

@@ -121,3 +121,112 @@ def test_bulk_resolution_maps_transform_card_faces_and_full_names(mock_post, tmp
 
     client.resolve_cards(names)
     assert mock_post.call_count == 1
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_dfc_aliases_must_agree_with_actual_reverse_even_in_cache(mock_post, tmp_path):
+    payload = {"name": "Front // Back", "cmc": 1, "type_line": "Creature // Creature",
+               "card_faces": [{"name": "Front"}, {"name": "Back"}]}
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [payload], "not_found": [{"name": "Back"}]}
+    mock_post.return_value = response
+    client = make_client(tmp_path)
+    client.cache.set("Front // Wrong", payload)
+    cards, missing = client.resolve_cards(["Front // Wrong", "Front // Back", "Back", "Front"])
+    assert missing == ["Front // Wrong"]
+    assert set(cards) == {"front // back", "back", "front"}
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_collection_handles_printed_name_and_punctuation_without_losing_other_cards(mock_post, tmp_path):
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [
+        {"name": "Thassa's Oracle", "cmc": 2, "type_line": "Creature"},
+        {"name": "Sol Ring", "printed_name": "太阳戒", "cmc": 1, "type_line": "Artifact"},
+        {"name": "Island", "cmc": 0, "type_line": "Basic Land"}], "not_found": []}
+    mock_post.return_value = response
+    cards, missing = make_client(tmp_path).resolve_cards(["Thassas Oracle", "太阳戒", "Island"])
+    assert not missing and cards["thassas oracle"].name == "Thassa's Oracle"
+    assert cards["太阳戒"].name == "Sol Ring" and "island" in cards
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_later_batch_timeout_keeps_resolved_cards_in_report(mock_post, tmp_path):
+    from app.services import analyze_deck
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [{"name": "Leader", "type_line": "Legendary Creature", "cmc": 1},
+                                           {"name": "Island", "type_line": "Basic Land", "cmc": 0}],
+                                  "not_found": []}
+    mock_post.side_effect = [response, requests.Timeout()]
+    client = make_client(tmp_path)
+    client.COLLECTION_LIMIT = 2
+    result = analyze_deck("Leader", "98 Island\n1 Missing", client)
+    assert result["statistics"]["total_cards"] == 99 and result["service_errors"]
+    assert "Missing" in result["service_errors"][0] and not result["is_complete"]
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_partial_bad_payload_does_not_poison_cache_or_kill_report(mock_post, tmp_path):
+    from app.services import analyze_deck
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [{"name": "Broken", "cmc": "oops"},
+                                           {"name": "Forest", "type_line": "Basic Land", "cmc": 0}], "not_found": []}
+    mock_post.return_value = response
+    client = make_client(tmp_path)
+    result = analyze_deck("Broken", "99 Forest", client)
+    assert result["statistics"]["total_cards"] == 99 and result["service_errors"]
+    assert client.cache.get("Broken") is None
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_explicit_not_found_cannot_borrow_a_loose_match_from_another_request(mock_post, tmp_path):
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [{"name": "AB", "type_line": "Creature"}], "not_found": [{"name": "A B"}]}
+    mock_post.return_value = response
+    client = make_client(tmp_path)
+    cards, missing = client.resolve_cards(["AB", "A B"])
+    assert list(cards) == ["ab"] and missing == ["A B"]
+    assert client.cache.get("A B") is None
+
+
+@pytest.mark.parametrize("invalid", [{"color_identity": [{}]}, {"keywords": [42]}, {"power": "9" * 4400},
+                                     {"card_faces": [{"name": "A"}, "bad"], "image_uris": {"normal": "url"}}])
+@patch("app.integrations.scryfall_client.requests.post")
+def test_malformed_nested_data_cannot_break_other_cards(mock_post, invalid, tmp_path):
+    from app.services import analyze_deck
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [{"name": "Broken", "type_line": "Creature", "power": "1"} | invalid,
+                                           {"name": "Forest", "type_line": "Basic Land"}], "not_found": []}
+    mock_post.return_value = response
+    client = make_client(tmp_path)
+    result = analyze_deck("Broken", "99 Forest", client)
+    assert result["statistics"]["total_cards"] == 99 and result["service_errors"]
+    assert client.cache.get("Broken") is None
+
+
+@patch("app.integrations.scryfall_client.requests.post", side_effect=requests.Timeout)
+def test_timeout_on_two_face_name_is_not_mislabeled_as_typo(mock_post, tmp_path):
+    with pytest.raises(ScryfallError) as caught:
+        make_client(tmp_path).resolve_cards(["Front // Back"])
+    assert not caught.value.not_found and "Front // Back" in str(caught.value)
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_cached_face_can_resolve_full_name_without_network(mock_post, tmp_path):
+    client = make_client(tmp_path)
+    client.cache.set("Front", {"name": "Front // Back", "type_line": "Creature // Land",
+                               "card_faces": [{"name": "Front"}, {"name": "Back"}]})
+    cards, missing = client.resolve_cards(["Front", "Front // Back", "Back"])
+    assert len(cards) == 3 and not missing
+    mock_post.assert_not_called()
+
+
+@patch("app.integrations.scryfall_client.requests.post")
+def test_cache_write_error_keeps_successful_response(mock_post, tmp_path):
+    response = Mock(status_code=200)
+    response.json.return_value = {"data": [{"name": "Island", "type_line": "Basic Land"}]}
+    mock_post.return_value = response
+    client = make_client(tmp_path)
+    with patch.object(client.cache, "set", side_effect=OSError("read-only")):
+        cards, missing = client.resolve_cards(["Island"])
+    assert cards["island"].name == "Island" and not missing

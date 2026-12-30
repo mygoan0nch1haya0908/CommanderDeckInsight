@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}牌组对比 · Commander Deck Insight{% endblock %}
 {% block content %}
-<section class="hero"><p class="eyebrow">COMMANDER · RULE 0</p><h1>并排比较两副牌</h1><p>比较导师效率、战斗伤害、制胜速度和牌组结构。单人伤害假设无人阻挡，伙伴指挥官分别累计伤害。</p></section>
+<section class="hero"><p class="eyebrow">COMMANDER · RULE 0</p><h1>并排比较两副牌</h1><p>比较导师效率、战斗伤害、制胜速度和牌组结构。单人伤害假设无人阻挡，伙伴指挥官分别累计伤害。两侧均只统计指挥官和主牌。</p></section>
 <form method="post" class="compare-inputs">
-{% for side, label in [('left','牌组 A'),('right','牌组 B')] %}<section class="panel"><label><span>名称</span><input name="{{ side }}_name" value="{{ form[side + '_name'] if form else '' }}" placeholder="{{ label }}"></label><label><span>Commander</span><textarea name="{{ side }}_commanders" rows="3" required>{{ form[side + '_commanders'] if form else '' }}</textarea></label><label><span>主牌表</span><textarea name="{{ side }}_decklist" rows="12" required>{{ form[side + '_decklist'] if form else '' }}</textarea></label></section>{% endfor %}
+{% for side, label in [('left','牌组 A'),('right','牌组 B')] %}<section class="panel"><label><span>名称</span><input name="{{ side }}_name" value="{{ form[side + '_name'] if form else '' }}" placeholder="{{ label }}"></label><label><span>Commander</span><textarea name="{{ side }}_commanders" rows="3" placeholder="牌表已标明 Commander 时可留空">{{ form[side + '_commanders'] if form else '' }}</textarea></label><label><span>主牌表</span><textarea name="{{ side }}_decklist" rows="12" required>{{ form[side + '_decklist'] if form else '' }}</textarea></label></section>{% endfor %}
 <button type="submit">开始对比</button></form>
 {% if comparison %}<section><h2>比较结果</h2><table><thead><tr><th>指标</th><th>{{ comparison.left_name }}</th><th>{{ comparison.right_name }}</th></tr></thead><tbody>{% for label, left, right in comparison.metrics %}<tr><td>{{ label }}</td><td>{{ left }}</td><td>{{ right }}</td></tr>{% endfor %}</tbody></table>{% for item in comparison.summary %}<p>{{ item }}</p>{% endfor %}</section><section><h2>功能标签差异</h2><table><thead><tr><th>标签</th><th>{{ comparison.left_name }}</th><th>{{ comparison.right_name }}</th></tr></thead><tbody>{% for label, left, right in comparison.tag_differences %}<tr><td>{{ label }}</td><td>{{ left }}</td><td>{{ right }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
 {% endblock %}

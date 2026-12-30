@@ -158,7 +158,8 @@ def _trial(draws: list[Play | None], command: list[Play], turns: list[int], conf
     board: list[Attacker] = []
     leader_damage: Counter[str] = Counter()
     evasive_leader_damage: Counter[str] = Counter()
-    anthem = equipment = damage = evasive = 0
+    attached: Counter[int] = Counter()
+    anthem = damage = evasive = 0
     starting = config["opening_hand"]
     hand.extend(p for p in draws[:starting] if p)
     for turn in range(1, turns[-1] + 1):
@@ -175,17 +176,16 @@ def _trial(draws: list[Play | None], command: list[Play], turns: list[int], conf
             for attacker in play.attackers:
                 (board if attacker.haste else summoning_sick).append(attacker)
             anthem += play.anthem
-            equipment += play.equipment
+            if play.equipment:
+                # 每次施放时固定目标，已付过费用的单体增幅不会自动转移。
+                target = max(range(len(board)), key=lambda i: (bool(board[i].commander), board[i].strikes, board[i].power))
+                attached[target] += play.equipment
             burst += play.burst
             combats += int(play.extra_combat)
 
         # 装备、灵气只增幅一名攻击者。伙伴分别累计，衍生物不会继承指挥官身份。
-        equipped = max(board, key=lambda a: (bool(a.commander), a.strikes, a.power), default=None)
-        for attacker in board:
-            value = (attacker.power + anthem + burst) * attacker.count
-            if attacker is equipped:
-                value += equipment
-                equipped = None
+        for index, attacker in enumerate(board):
+            value = (attacker.power + anthem + burst) * attacker.count + attached[index]
             value *= attacker.strikes * combats
             damage += value
             if attacker.evasive:
