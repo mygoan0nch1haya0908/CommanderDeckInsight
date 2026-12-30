@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from app.analysis.tutors import search_clauses
 from app.models import CardClassification, CardData, CardTag, ResolvedEntry, TagEvidence
 
 DEFAULT_CONFIG_PATH = Path(__file__).parents[1] / "config" / "card_tags.json"
@@ -33,6 +34,8 @@ def classify_card(card: CardData, config: dict[str, Any]) -> tuple[CardTag, ...]
             if any(re.search(pattern, card.type_line, re.IGNORECASE) for pattern in rule.get("exclude_type_patterns", [])):
                 continue
             if any(re.search(pattern, value, re.IGNORECASE) for pattern in rule.get("exclude_patterns", [])):
+                continue
+            if rule.get("nonland_search") and not search_clauses(card.oracle_text):
                 continue
             matches.setdefault(tag_key, []).append(
                 TagEvidence(rule["reason"], f"rule:{rule['id']}", rule.get("confidence", "medium"))

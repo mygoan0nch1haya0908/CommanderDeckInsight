@@ -23,7 +23,10 @@ def apply_customization(tag_config: dict[str, Any], power_config: dict[str, Any]
     if unknown_sections:
         raise CustomizationError(f"未知配置项：{', '.join(sorted(unknown_sections))}。")
 
-    for key, value in payload.get("power_weights", {}).items():
+    weights = payload.get("power_weights", {})
+    if not isinstance(weights, dict):
+        raise CustomizationError("power_weights 必须是以评分维度为键的对象。")
+    for key, value in weights.items():
         if key not in power["dimensions"]:
             raise CustomizationError(f"未知评分维度：{key}。")
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
@@ -42,11 +45,16 @@ def apply_customization(tag_config: dict[str, Any], power_config: dict[str, Any]
         remove = spec.get("remove", [])
         if not isinstance(add, list) or not isinstance(remove, list):
             raise CustomizationError(f"{card_name} 的 add/remove 必须是数组。")
+        if not all(isinstance(key, str) for key in add + remove):
+            raise CustomizationError(f"{card_name} 的标签必须使用文字键名。")
         unknown_tags = (set(add) | set(remove)) - set(tags["tags"])
         if unknown_tags:
             raise CustomizationError(f"{card_name} 使用了未知标签：{', '.join(sorted(unknown_tags))}。")
         entry = tags.setdefault("curated_cards", {}).setdefault(card_name.casefold(), {"add": [], "remove": []})
-        entry["remove"] = list(dict.fromkeys([*entry.get("remove", []), *remove]))
+        if set(add) & set(remove):
+            raise CustomizationError(f"{card_name} 的同一标签不能同时增加和移除。")
+        entry["remove"] = [key for key in dict.fromkeys([*entry.get("remove", []), *remove]) if key not in add]
+        entry["add"] = [item for item in entry.get("add", []) if item["tag"] not in remove]
         existing = {item["tag"] for item in entry.get("add", [])}
         entry["add"].extend({"tag": key, "reason": "用户本次分析的自定义标签。", "confidence": "high"}
                             for key in add if key not in existing)

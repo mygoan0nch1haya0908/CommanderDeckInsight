@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "mana_factors": [1.10, 1.10, 1.00, 0.80, 0.60, 0.42],
+  "assumed_x": 3,
+  "restricted": 0.75,
+  "conditional": 0.70,
+  "instant": 1.08,
+  "repeatable": 1.15,
+  "command_zone": 1.15,
+  "destinations": {
+    "hand": {"label": "手牌", "factor": 1.00, "zones": ["hand", "stack", "battlefield"]},
+    "battlefield": {"label": "战场", "factor": 1.05, "zones": ["battlefield"]},
+    "top": {"label": "牌库顶", "factor": 0.78, "zones": ["hand", "stack", "battlefield"]},
+    "graveyard": {"label": "坟墓场", "factor": 0.40, "zones": ["graveyard"]},
+    "unknown": {"label": "去向不明", "factor": 0.25, "zones": []}
+  }
+}

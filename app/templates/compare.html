@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}牌组对比 · Commander Deck Insight{% endblock %}
 {% block content %}
-<section class="hero"><p class="eyebrow">PHASE 6 · RULE 0</p><h1>并排比较两副牌</h1><p>使用同一套确定性规则比较结构与启发式评分；结果不是胜率预测。</p></section>
+<section class="hero"><p class="eyebrow">COMMANDER · RULE 0</p><h1>并排比较两副牌</h1><p>比较导师效率、战斗伤害、制胜速度和牌组结构。单人伤害假设无人阻挡，伙伴指挥官分别累计伤害。</p></section>
 <form method="post" class="compare-inputs">
 {% for side, label in [('left','牌组 A'),('right','牌组 B')] %}<section class="panel"><label><span>名称</span><input name="{{ side }}_name" value="{{ form[side + '_name'] if form else '' }}" placeholder="{{ label }}"></label><label><span>Commander</span><textarea name="{{ side }}_commanders" rows="3" required>{{ form[side + '_commanders'] if form else '' }}</textarea></label><label><span>主牌表</span><textarea name="{{ side }}_decklist" rows="12" required>{{ form[side + '_decklist'] if form else '' }}</textarea></label></section>{% endfor %}
 <button type="submit">开始对比</button></form>

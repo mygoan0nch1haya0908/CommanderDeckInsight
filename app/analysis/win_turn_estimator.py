@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.analysis.tutors import TutorAnalysis
 from app.models import ComboMatch, ResolvedEntry, WinTurnAdjustment, WinTurnEstimate
 
 DEFAULT_WEIGHTS_PATH = Path(__file__).parents[1] / "config" / "win_turn_weights.json"
@@ -18,16 +19,31 @@ def estimate_win_turn(
     deck: list[ResolvedEntry],
     commanders: list[ResolvedEntry],
     config: dict[str, Any],
+    *, tutors: TutorAnalysis | None = None,
 ) -> WinTurnEstimate:
     """透明、确定性的无干扰 Goldfish 回合范围估算。"""
-    routes = [combo for combo in combos if combo.wins_directly and combo.category != "synergy"]
+    routes = [combo for combo in combos if combo.is_win_route]
     if not routes:
         return WinTurnEstimate(
             False, None, None, None, "unknown", "low", None, (), (), (),
             "无法可靠估算预期制胜回合：本地规则库未发现可靠制胜路线。这不代表牌组无法获胜。",
         )
 
-    route = sorted(routes, key=lambda item: (item.earliest_turn, item.total_mana, item.name))[0]
+    estimates = []
+    for route in routes:
+        access = tutors.for_route(route.combo_id) if tutors else None
+        estimates.append(_estimate_route(
+            route, len(routes), access.effective if access else 0, tag_counts,
+            statistics, deck, commanders, config,
+        ))
+    return min(estimates, key=lambda e: (e.expected_range, e.fastest_turn, e.primary_route))
+
+
+def _estimate_route(
+    route: ComboMatch, winning_routes: int, tutor_units: float, tag_counts: dict[str, int],
+    statistics: dict[str, object], deck: list[ResolvedEntry], commanders: list[ResolvedEntry],
+    config: dict[str, Any],
+) -> WinTurnEstimate:
     fastest = route.earliest_turn
     base_turn = int(config["base_turn"])
     changes: list[WinTurnAdjustment] = []
@@ -46,7 +62,8 @@ def estimate_win_turn(
     if len(route.colors) >= config["thresholds"]["three_plus_colors"]:
         adjust("strict_colors", config["adjustments"]["three_plus_colors"], "制胜路线颜色要求较多。")
 
-    commander_mv = min((item.card.mana_value for item in commanders), default=0)
+    required = {name.casefold() for name in route.required_cards}
+    commander_mv = max((item.card.mana_value for item in commanders if item.card.name.casefold() in required), default=0)
     if route.commander_participates:
         adjust("commander_access", config["adjustments"]["commander_component"], "Commander 位于命令区，关键组件可稳定获得。")
         if commander_mv >= config["thresholds"]["high_commander_mv"]:
@@ -55,7 +72,6 @@ def estimate_win_turn(
     for tag, threshold_key, adjustment_key, reason in (
         ("fast_mana", "fast_mana", "fast_mana", "快速法术力提高理论展开速度。"),
         ("ramp", "ramp", "ramp", "法术力加速数量充足。"),
-        ("tutor", "tutors", "tutors", "导师牌提高关键组件获取速度。"),
         ("card_draw", "card_draw", "card_draw", "抓牌提高找到制胜路线的速度。"),
         ("card_selection", "card_selection", "card_selection", "牌张筛选提高路线一致性。"),
         ("protection", "protection", "protection", "保护手段有助于稳定执行制胜路线。"),
@@ -63,7 +79,8 @@ def estimate_win_turn(
         if tag_counts.get(tag, 0) >= config["thresholds"][threshold_key]:
             adjust(tag, config["adjustments"][adjustment_key], reason)
 
-    winning_routes = len(routes)
+    if tutor_units >= config["thresholds"]["tutors"]:
+        adjust("tutor", config["adjustments"]["tutors"], f"能获取本路线组件的导师折算为 {tutor_units:.2f} 张。")
     if winning_routes >= config["thresholds"]["redundant_routes"]:
         adjust("redundancy", config["adjustments"]["redundant_routes"], "检测到多条可靠制胜路线。")
 
@@ -85,7 +102,7 @@ def estimate_win_turn(
     center = max(fastest, base_turn + sum(change.turns for change in changes))
     spread = int(config["range_spread"])
     expected_range = (max(fastest, center - spread), max(fastest, center + spread))
-    support = sum(tag_counts.get(key, 0) for key in ("tutor", "card_draw", "card_selection"))
+    support = tutor_units + tag_counts.get("card_draw", 0) + tag_counts.get("card_selection", 0)
     consistency = "high" if support >= config["confidence"]["high_support"] or winning_routes >= 3 else "medium" if support >= config["confidence"]["medium_support"] or winning_routes >= 2 else "low"
     confidence = "high" if consistency == "high" and route.confidence == "high" else "medium" if consistency == "medium" else "low"
     accelerators = tuple(change.reason for change in changes if change.turns < 0)

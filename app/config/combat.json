@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "life": 40,
+  "commander_damage": 21,
+  "checkpoints": {"6": 0.55, "8": 0.45},
+  "evasion_share": 0.12,
+  "trials": 512,
+  "seed": 60421,
+  "opening_hand": 7,
+  "deck_size": 100
+}

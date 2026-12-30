@@ -1,0 +1,99 @@
+{% set tutors = report.tutors %}
+{% set combat = report.combat %}
+{% set scores = report.dimensions %}
+{% macro heading(title, item) %}
+  <div class="strength-heading">
+    <h2>{{ title }}</h2>
+    <span><strong>{{ '%g'|format(item.score) }}</strong> / 10</span>
+  </div>
+  <div class="bar" aria-hidden="true"><i style="width: {{ item.score * 10 }}%"></i></div>
+{% endmacro %}
+
+<nav class="report-nav" aria-label="报告目录">
+  <a href="#strength">导师与战斗</a><a href="#power">评分明细</a><a href="#commander">牌组结构</a>
+  <a href="#win-turn">制胜回合</a><a href="#combo">Combo</a><a href="#roles">功能标签</a>
+</nav>
+{% if combat.missing_slots or not report.is_complete %}
+  <aside class="notice">牌表尚未完整解析。只统计已知的导师目标，战斗抽样把 {{ combat.missing_slots }} 个缺失位置视为空白。请补全牌表后再比较。</aside>
+{% endif %}
+<div class="report-grid strength" id="strength">
+  <section class="panel">
+    {{ heading("导师强度", scores.tutors) }}
+    <p>识别到 <b>{{ tutors.count }}</b> 张导师，折算为 <b>{{ '%.2f'|format(tutors.effective) }}</b> 张。纯找地牌不计入。</p>
+    {% for route in tutors.routes %}
+      <div class="route-summary">
+        <h3>{{ route.name }}</h3>
+        {% if route.required %}
+          <p>覆盖 {{ route.covered|length }} / {{ route.required|length }} 个牌库组件，路线折算 {{ '%.2f'|format(route.effective) }} 张。</p>
+          {% if route.hits %}
+            <ul>{% for hit in route.hits %}<li>{{ hit }}</li>{% endfor %}</ul>
+          {% else %}
+            <p class="warning">未确认能将组件送到所需区域的导师。请核对检索限制和目标去向。</p>
+          {% endif %}
+        {% else %}<p>组件均在命令区，无需检索。</p>{% endif %}
+      </div>
+    {% else %}
+      <p class="section-note">没有已确认的直接制胜路线。导师仍按可找到的牌计入 Power，不推断提速。</p>
+    {% endfor %}
+    {% if tutors.routes %}
+      <small>每张导师按能找到的组件比例折算。达到 {{ report.tutor_threshold }} 张才触发该路线的回合修正。</small>
+    {% endif %}
+    {% if tutors.cards %}
+      <details>
+        <summary>查看逐张折算依据</summary>
+        {% for card in tutors.cards %}
+          <div class="source">
+            <b>{{ card.name }} × {{ card.quantity }}</b> · 折算 {{ '%.3f'|format(card.effective) }} 张
+            <p>{{ card.scope }} → {{ card.destination }} · {{ card.targets|length }} 种可选目标</p>
+            <small>{{ card.reasons|join(' · ') }}</small>
+            {% if card.targets %}<details><summary>可选目标</summary>{{ card.targets|join('、') }}</details>{% endif %}
+          </div>
+        {% endfor %}
+      </details>
+    {% endif %}
+  </section>
+  <section class="panel combat">
+    {{ heading("战斗伤害", scores.combat) }}
+    <p>集中攻击一名对手，无阻挡、无干扰。下表按持续攻击计算，超过生命值后仍累计。</p>
+    <table>
+      <thead><tr><th>至回合</th><th>平均累计伤害</th><th>压力分</th><th>权重</th></tr></thead>
+      <tbody>
+        {% for p in combat.checkpoints %}
+          <tr><td>第 {{ p.turn }} 回合</td><td>{{ p.damage }} 点</td><td>{{ p.score }}</td><td>{{ '%.0f%%'|format(p.weight * 100) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <h3>指挥官伤害 · 单独累计 {{ combat.commander_damage }} 点</h3>
+    {% for c in combat.commanders %}
+      <p><b>{{ c.name }}</b> 每次攻击 {{ c.damage_per_attack }} 点，需命中 {{ c.attacks }} 次。第 {{ c.first_attack }} 回合开始攻击，最快第 {{ c.earliest_lethal }} 回合击倒一人。</p>
+    {% else %}
+      <p class="section-note">没有可确定基础攻击伤害的指挥官。</p>
+    {% endfor %}
+    <small>指挥官单卡计算不含外部加成。伙伴伤害分别追踪。单人击倒时间不等于整桌制胜回合。</small>
+    <details>
+      <summary>战斗假设与单卡依据</summary>
+      <p>模拟 {{ combat.trials }} 次，固定种子 {{ combat.seed }}。假定每回合多一点可用法术力，优先施放可用指挥官和攻击者。不模拟颜色、阻挡、加速、去除和异能直伤。</p>
+      <p>单次压力取累计伤害 ÷ {{ combat.life }} 和单一指挥官最高伤害 ÷ {{ combat.commander_damage }} 的较大值，上限为 1。全部攻击与具备飞行、践踏等穿透能力的攻击分别计算压力。</p>
+      {% for p in combat.checkpoints %}
+        <p>第 {{ p.turn }} 回合 · 10 ×（总压力 {{ '%.1f%%'|format(p.pressure * 100) }} × {{ '%.0f%%'|format((1 - combat.evasion_share) * 100) }} + 穿透压力 {{ '%.1f%%'|format(p.evasive_pressure * 100) }} × {{ '%.0f%%'|format(combat.evasion_share * 100) }}）</p>
+      {% endfor %}
+      <ul>{% for source in combat.sources %}<li>{{ source }}</li>{% else %}<li>未识别到可计入的战斗牌。</li>{% endfor %}</ul>
+      {% if combat.skipped %}<h3>未计入的效果</h3><ul>{% for note in combat.skipped %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    </details>
+  </section>
+</div>
+
+<section id="power">
+  <h2>Power Level 明细</h2>
+  <p class="section-note">{{ report.power.disclaimer }} 每项分数乘以权重，贡献之和再除以权重总和 {{ '%.4g'|format(report.weight_total) }}，得到原始分 {{ report.power.weighted_raw }}。最终分为 1 + 原始分 × 0.9。</p>
+  <div class="score-table">
+    {% for item in report.power.dimensions %}
+      <div class="score-row">
+        <span>{{ item.label }}</span>
+        <div class="bar"><i style="width: {{ item.score * 10 }}%"></i></div>
+        <b>{{ item.score }}</b><small>权重 {{ '%.4g'|format(item.weight * 100) }}%</small>
+        <p>贡献 {{ '%g'|format(item.contribution) }} · {{ item.explanation }}</p>
+      </div>
+    {% endfor %}
+  </div>
+</section>

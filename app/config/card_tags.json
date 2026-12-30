@@ -16,7 +16,7 @@
       {"id": "selection_top_library", "field": "oracle_text", "pattern": "look at the top \\w+ cards? of your library", "reason": "能够查看牌库顶的多张牌。", "confidence": "medium"}
     ]},
     "tutor": {"label": "导师", "rules": [
-      {"id": "tutor_nonland", "field": "oracle_text", "pattern": "search your library for (?!.*(?:basic )?land card)", "reason": "能够从牌库搜索非限定为土地的牌。", "confidence": "medium"}
+      {"id": "tutor_nonland", "field": "oracle_text", "pattern": "search your library(?: and/or graveyard)? for ", "nonland_search": true, "reason": "能够从牌库搜索非限定为土地的牌。", "confidence": "medium"}
     ]},
     "targeted_removal": {"label": "单体去除", "rules": [
       {"id": "removal_target", "field": "oracle_text", "pattern": "(?:destroy|exile) target (?:creature|artifact|enchantment|permanent|planeswalker)", "reason": "能够消灭或放逐目标永久物。", "confidence": "high"}

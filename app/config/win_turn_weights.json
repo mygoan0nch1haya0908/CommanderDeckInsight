@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "base_turn": 9,
   "range_spread": 1,
   "thresholds": {

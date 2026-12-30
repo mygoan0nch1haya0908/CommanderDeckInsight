@@ -21,7 +21,9 @@ def test_power_is_deterministic_and_bounded():
 
 def test_every_dimension_exposes_weight_raw_score_and_explanation():
     result = score_power({}, [], win_turn(), stats(), [], [], load_power_config())
-    assert len(result.dimensions) == 14
+    assert len(result.dimensions) == 15
+    assert {item.key for item in result.dimensions} == set(load_power_config()["dimensions"])
+    assert round(sum(item.weight for item in result.dimensions), 6) == 1
     assert all(item.weight > 0 and 0 <= item.score <= 10 and item.explanation for item in result.dimensions)
 
 

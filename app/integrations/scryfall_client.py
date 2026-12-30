@@ -124,12 +124,15 @@ def payload_name_keys(payload: dict[str, Any]) -> set[str]:
 
 def card_from_payload(payload: dict[str, Any]) -> CardData:
     faces = tuple(payload.get("card_faces") or ())
+    front = faces[0] if faces else payload
     image_uri = (payload.get("image_uris") or {}).get("normal")
     if not image_uri:
         image_uri = next(((face.get("image_uris") or {}).get("normal") for face in faces if (face.get("image_uris") or {}).get("normal")), None)
     return CardData(
         name=str(payload.get("name", "Unknown")), mana_value=float(payload.get("cmc", 0)),
-        color_identity=tuple(payload.get("color_identity") or ()), type_line=str(payload.get("type_line", "")),
+        color_identity=tuple(payload.get("color_identity") or ()), type_line=str(payload.get("type_line") or " // ".join(f.get("type_line", "") for f in faces)),
+        power=front.get("power"), colors=tuple(front.get("colors") or ()),
+        keywords=tuple(front.get("keywords") or ()),
         oracle_text=str(payload.get("oracle_text") or "\n".join(str(f.get("oracle_text", "")) for f in faces)),
         mana_cost=str(payload.get("mana_cost") or " // ".join(str(f.get("mana_cost", "")) for f in faces)),
         legalities=dict(payload.get("legalities") or {}), image_uri=image_uri, card_faces=faces,

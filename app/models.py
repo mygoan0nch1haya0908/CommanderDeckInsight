@@ -37,6 +37,19 @@ class CardData:
     produced_mana: tuple[str, ...] = ()
     prices: dict[str, str | None] = field(default_factory=dict)
     reserved: bool = False
+    power: str | None = None
+    keywords: tuple[str, ...] = ()
+    colors: tuple[str, ...] = ()
+
+    @property
+    def front_type(self) -> str:
+        return self.type_line.split(" // ", 1)[0]
+
+    @property
+    def front_text(self) -> str:
+        if self.card_faces:
+            return str(self.card_faces[0].get("oracle_text") or "")
+        return self.oracle_text
 
 
 @dataclass(frozen=True)
@@ -98,6 +111,13 @@ class ComboMatch:
     @property
     def is_complete(self) -> bool:
         return not self.missing_cards
+
+    @property
+    def is_win_route(self) -> bool:
+        return self.is_complete and self.wins_directly and self.category != "synergy"
+
+    def library_requirements(self, commander_names: set[str]) -> tuple[str, ...]:
+        return tuple(name for name in self.required_cards if name.casefold() not in commander_names)
 
 
 @dataclass(frozen=True)
